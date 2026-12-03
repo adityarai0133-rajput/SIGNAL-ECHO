@@ -1,0 +1,20 @@
+name: Build Game Zip
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Zip
+        run: zip signal-echo.zip index.html
+      - name: Upload Zip Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-echo-game
+          path: signal-echo.zip
+          
