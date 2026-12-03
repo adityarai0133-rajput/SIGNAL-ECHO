@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Signal Echo</title>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin-top: 20px;
+    }
+    .header {
+      width: 800px;
+      margin: 0 auto;
+      background-color: #162033;
+      padding: 12px;
+      border: 2px solid #263552;
+      display: flex;
+      justify-content: space-between;
+      box-sizing: border-box;
+    }
+    canvas {
+      background-color: #0f1624;
+      border: 2px solid #263552;
+      border-top: none;
+      cursor: crosshair;
+    }
+    .bottom {
+      width: 800px;
+      margin: 10px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #a3b3cc;
+      font-size: 14px;
+    }
+    button {
+      background-color: #38bdf8;
+      border: none;
+      padding: 8px 14px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div><b>SIGNAL ECHO</b></div>
+    <div>Level: <span id="lvl">1</span> / 4</div>
+    <div>Bounces: <span id="bnc">0</span> (Need: <span id="need">1</span>)</div>
+  </div>
+
+  <canvas id="myCanvas" width="800" height="480"></canvas>
+
+  <div class="bottom">
+    <div id="msg">Click anywhere to shoot the signal!</div>
+    <button onclick="resetLevel()">Restart (R)</button>
+  </div>
+
+  <script>
+    var canvas = document.getElementById("myCanvas");
+    var ctx = canvas.getContext("2d");
+
+    var audio = new (window.AudioContext || window.webkitAudioContext)();
+    function sound(f) {
+      if (audio.state == "suspended") {
+        audio.resume();
+      }
+      var o = audio.createOscillator();
+      var g = audio.createGain();
+      o.type = "triangle";
+      o.frequency.value = f;
+      g.gain.value = 0.1;
+      o.connect(g);
+      g.connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + 0.1);
+    }
+
+    var levels = [
+      {
+        sx: 90, sy: 240,
+        gx: 700, gy: 240, gr: 22,
+        req: 1,
+        text: "Level 1: Bounce off a wall or blue pad before hitting the green circle!",
+        red: [
+          { x: 370, y: 150, w: 20, h: 180 }
+        ],
+        blue: [
+          { x: 320, y: 50, w: 140, h: 15 }
+        ]
+      },
+      {
+        sx: 80, sy: 400,
+        gx: 710, gy: 90, gr: 22,
+        req: 2,
+        text: "Level 2: You need 2 bounces to unlock the green target!",
+        red: [
+          { x: 250, y: 200, w: 20, h: 280 },
+          { x: 520, y: 0, w: 20, h: 260 }
+        ],
+        blue: [
+          { x: 120, y: 60, w: 150, h: 15 },
+          { x: 340, y: 410, w: 150, h: 15 }
+        ]
+      },
+      {
+        sx: 80, sy: 80,
+        gx: 710, gy: 400, gr: 22,
+        req: 3,
+        text: "Level 3: Get 3 bounces to charge the signal!",
+        red: [
+          { x: 200, y: 0, w: 20, h: 310 },
+          { x: 400, y: 170, w: 20, h: 310 },
+          { x: 600, y: 0, w: 20, h: 310 }
+        ],
+        blue: [
+          { x: 240, y: 430, w: 130, h: 15 },
+          { x: 440, y: 40, w: 130, h: 15 }
+        ]
+      },
+      {
+        sx: 400, sy: 420,
+        gx: 400, gy: 80, gr: 24,
+        req: 3,
+        text: "Level 4: Bounce off the side pads to go around the red wall!",
+        red: [
+          { x: 270, y: 170, w: 260, h: 20 }
+        ],
+        blue: [
+          { x: 40, y: 180, w: 16, h: 140 },
+          { x: 744, y: 180, w: 16, h: 140 }
+        ]
+      }
+    ];
+
+    var cur = 0;
+    var bx = 90;
+    var by = 240;
+    var vx = 0;
+    var vy = 0;
+    var moving = false;
+    var bounces = 0;
+    var mx = 200;
+    var my = 200;
+    var won = false;
+    var dots = [];
+
+    function startLevel(n) {
+      cur = n;
+      var l = levels[cur];
+      document.getElementById("lvl").innerHTML = cur + 1;
+      document.getElementById("need").innerHTML = l.req;
+      document.getElementById("msg").innerHTML = l.text;
+      resetLevel();
+    }
+
+    function resetLevel() {
+      var l = levels[cur];
+      bx = l.sx;
+      by = l.sy;
+      vx = 0;
+      vy = 0;
+      moving = false;
+      bounces = 0;
+      dots = [];
+      document.getElementById("bnc").innerHTML = 0;
+    }
+
+    canvas.onmousemove = function(e) {
+      var rect = canvas.getBoundingClientRect();
+      mx = e.clientX - rect.left;
+      my = e.clientY - rect.top;
+    };
+
+    canvas.onclick = function() {
+      if (won) {
+        won = false;
+        startLevel(0);
+        return;
+      }
+      if (moving == false) {
+        var angle = Math.atan2(my - by, mx - bx);
+        vx = Math.cos(angle) * 7;
+        vy = Math.sin(angle) * 7;
+        moving = true;
+        sound(300);
+      }
+    };
+
+    document.onkeydown = function(e) {
+      if (e.key == "r" || e.key == "R") {
+        resetLevel();
+      }
+    };
+
+    function hitBox(rx, ry, rw, rh) {
+      var testX = bx;
+      var testY = by;
+      if (bx < rx) testX = rx;
+      else if (bx > rx + rw) testX = rx + rw;
+      if (by < ry) testY = ry;
+      else if (by > ry + rh) testY = ry + rh;
+      var distX = bx - testX;
+      var distY = by - testY;
+      var distance = Math.sqrt((distX * distX) + (distY * distY));
+      return distance <= 8;
+    }
+
+    function update() {
+      if (moving == false || won == true) return;
+
+      var l = levels[cur];
+      bx = bx + vx;
+      by = by + vy;
+
+      dots.push({ x: bx, y: by });
+      if (dots.length > 15) {
+        dots.shift();
+      }
+
+      if (bx < 8 || bx > 792) {
+        vx = -vx;
+        bounces++;
+        document.getElementById("bnc").innerHTML = bounces;
+        sound(350 + bounces * 60);
+      }
+      if (by < 8 || by > 472) {
+        vy = -vy;
+        bounces++;
+        document.getElementById("bnc").innerHTML = bounces;
+        sound(350 + bounces * 60);
+      }
+
+      for (var i = 0; i < l.blue.length; i++) {
+        var p = l.blue[i];
+        if (hitBox(p.x, p.y, p.w, p.h)) {
+          if (p.w > p.h) {
+            vy = -vy;
+          } else {
+            vx = -vx;
+          }
+          bx = bx + vx;
+          by = by + vy;
+          bounces++;
+          document.getElementById("bnc").innerHTML = bounces;
+          sound(350 + bounces * 60);
+        }
+      }
+
+      for (var j = 0; j < l.red.length; j++) {
+        var w = l.red[j];
+        if (hitBox(w.x, w.y, w.w, w.h)) {
+          sound(140);
+          resetLevel();
+          return;
+        }
+      }
+
+      var dx = bx - l.gx;
+      var dy = by - l.gy;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 8 + l.gr) {
+        if (bounces >= l.req) {
+          sound(650);
+          if (cur + 1 < levels.length) {
+            startLevel(cur + 1);
+          } else {
+            won = true;
+          }
+        } else {
+          vx = -vx;
+          vy = -vy;
+          bounces++;
+          document.getElementById("bnc").innerHTML = bounces;
+          sound(350 + bounces * 60);
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, 800, 480);
+
+      if (won) {
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "32px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("YOU BEAT ALL LEVELS!", 400, 220);
+        ctx.fillStyle = "white";
+        ctx.font = "18px Arial";
+        ctx.fillText("Click anywhere to play again", 400, 260);
+        return;
+      }
+
+      var l = levels[cur];
+
+      if (moving == false) {
+        ctx.strokeStyle = "#64748b";
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = "#ef4444";
+      for (var i = 0; i < l.red.length; i++) {
+        var w = l.red[i];
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+      }
+
+      ctx.fillStyle = "#38bdf8";
+      for (var j = 0; j < l.blue.length; j++) {
+        var p = l.blue[j];
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+      }
+
+      if (bounces >= l.req) {
+        ctx.fillStyle = "#22c55e";
+      } else {
+        ctx.fillStyle = "#475569";
+      }
+      ctx.beginPath();
+      ctx.arc(l.gx, l.gy, l.gr, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (var k = 0; k < dots.length; k++) {
+        ctx.fillStyle = "rgba(250, 204, 21, 0.3)";
+        ctx.beginPath();
+        ctx.arc(dots[k].x, dots[k].y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(bx, by, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    startLevel(0);
+    loop();
+  </script>
+</body>
+</html>
